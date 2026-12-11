@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CAPEX & Mantenimiento
 
 App web personal (sin login) para reemplazar el set de Excel de seguimiento de
@@ -56,3 +57,6 @@ Stack: Next.js (App Router) + TypeScript + Prisma + PostgreSQL + Tailwind.
   (`src/lib/actions/financial.ts`), no en el schema.
 - Payback se guarda con una unidad explícita (`MONTHS` o `YEARS`) por
   registro.
+=======
+# CAPEX-MANTENIMIENTO
+>>>>>>> fb033404d388c438c78db62d1f6cd1ef12ad7c1f
