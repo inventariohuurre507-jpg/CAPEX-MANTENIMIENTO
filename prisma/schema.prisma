@@ -1,0 +1,299 @@
+// Prisma schema for CAPEX + Mantenimiento tracker.
+// Tables live in their own dedicated Postgres database ("capex"), separate
+// from Sistema_Huurre, so there is no naming-collision risk with other
+// systems' tables.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProjectStatus {
+  CLOSED
+  ONGOING
+  UPCOMING
+}
+
+enum CapexLedgerStatus {
+  OPEN
+  CLOSED
+}
+
+enum ExpenseStatus {
+  BUDGET
+  COMMITTED
+  EXECUTED
+}
+
+enum PoStatus {
+  OPEN
+  CLOSED
+}
+
+enum PaybackUnit {
+  MONTHS
+  YEARS
+}
+
+// ---------------------------------------------------------------------------
+// Module 1: CAPEX projects + Gantt schedule (planned vs real, relative weeks)
+// ---------------------------------------------------------------------------
+
+model CapexProject {
+  id            String        @id @default(cuid())
+  capexCode     String        @unique
+  projectName   String
+  capexYear     Int
+  site          String
+  category      String?
+  projectStatus ProjectStatus @default(UPCOMING)
+  // Kickoff date used only to translate the relative-week Gantt (module 1)
+  // into calendar dates for the executive dashboard (module 5).
+  startDate     DateTime?
+  comments      String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  phases         CapexPhase[]
+  activities     CapexActivity[]
+  financials     FinancialRecord[]
+  capitalEntries CapitalEntry[]
+  subProjects    CapexSubProject[]
+
+  @@map("capex_projects")
+}
+
+// Optional grouping level for a CAPEX split into several independently
+// tracked parts (e.g. separate instruments/vendors each with their own
+// Engineering/Purchasing/.../Commissioning phases). A phase with no
+// subProjectId renders ungrouped, exactly as before — existing CAPEX
+// projects are unaffected unless the user opts in by creating one.
+model CapexSubProject {
+  id        String       @id @default(cuid())
+  projectId String
+  project   CapexProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  phases CapexPhase[]
+
+  @@index([projectId])
+  @@map("capex_sub_projects")
+}
+
+model CapexPhase {
+  id        String   @id @default(cuid())
+  projectId String
+  project   CapexProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subProjectId String?
+  subProject   CapexSubProject? @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
+
+  activities CapexActivity[]
+
+  @@index([projectId])
+  @@index([subProjectId])
+  @@map("capex_phases")
+}
+
+// Planned start/duration are in weeks relative to the project's own start
+// (week 0 = project kickoff), not ISO calendar weeks.
+model CapexActivity {
+  id      String @id @default(cuid())
+  projectId String
+  project   CapexProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  phaseId String
+  phase   CapexPhase @relation(fields: [phaseId], references: [id], onDelete: Cascade)
+
+  name  String
+  order Int    @default(0)
+
+  plannedStartWeek     Int
+  plannedDurationWeeks Int
+  plannedProgress      Float @default(0)
+
+  actualStartWeek     Int?
+  actualDurationWeeks Int?
+  actualProgress      Float @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([phaseId])
+  @@map("capex_activities")
+}
+
+// ---------------------------------------------------------------------------
+// Module 2: Maintenance improvement projects (own Gantt + provider costs)
+// ---------------------------------------------------------------------------
+
+model MaintenanceProject {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  projectName   String
+  site          String?
+  year          Int?
+  category      String?
+  projectStatus ProjectStatus @default(UPCOMING)
+  owner         String? // encargado general del proyecto
+  comments      String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  activities MaintenanceActivity[]
+  providers  MaintenanceProviderCost[]
+  financials FinancialRecord[]
+  proposals  InvestmentProposal[]
+
+  @@map("maintenance_projects")
+}
+
+// Investment proposal: the written justification for why a maintenance
+// improvement needs funding, with photos/scans attached, printable to PDF
+// (via the browser's print dialog) to go with the vendor quotations.
+model InvestmentProposal {
+  id        String   @id @default(cuid())
+  projectId String
+  project   MaintenanceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  title         String
+  justification String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  images ProposalImage[]
+
+  @@index([projectId])
+  @@map("investment_proposals")
+}
+
+model ProposalImage {
+  id         String             @id @default(cuid())
+  proposalId String
+  proposal   InvestmentProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  filePath     String // path under /uploads, served statically from /public
+  originalName String?
+  order        Int    @default(0)
+
+  createdAt DateTime @default(now())
+
+  @@index([proposalId])
+  @@map("investment_proposal_images")
+}
+
+model MaintenanceActivity {
+  id        String   @id @default(cuid())
+  projectId String
+  project   MaintenanceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  name  String
+  order Int    @default(0)
+  owner String? // encargado de esta actividad especifica
+
+  plannedStart DateTime?
+  plannedEnd   DateTime?
+  actualStart  DateTime?
+  actualEnd    DateTime?
+  progress     Float     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("maintenance_activities")
+}
+
+model MaintenanceProviderCost {
+  id        String   @id @default(cuid())
+  projectId String
+  project   MaintenanceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  providerName         String
+  actualCost           Decimal @db.Decimal(14, 2)
+  isForeignManufacture Boolean @default(false)
+  localEquivalentCost  Decimal? @db.Decimal(14, 2)
+  notes                String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("maintenance_provider_costs")
+}
+
+// ---------------------------------------------------------------------------
+// Module 3: Financial follow-up (savings / payback), linked to CAPEX or
+// Maintenance project. Exactly one of capexProjectId / maintenanceProjectId
+// must be set — enforced at the application layer.
+// ---------------------------------------------------------------------------
+
+model FinancialRecord {
+  id String @id @default(cuid())
+
+  capexProjectId String?
+  capexProject   CapexProject? @relation(fields: [capexProjectId], references: [id], onDelete: Cascade)
+
+  maintenanceProjectId String?
+  maintenanceProject   MaintenanceProject? @relation(fields: [maintenanceProjectId], references: [id], onDelete: Cascade)
+
+  estimatedSaving Decimal? @db.Decimal(14, 2)
+  actualSaving    Decimal? @db.Decimal(14, 2)
+
+  paybackUnit            PaybackUnit @default(MONTHS)
+  estimatedPaybackValue  Float?
+  actualPaybackValue     Float?
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([capexProjectId])
+  @@index([maintenanceProjectId])
+  @@map("financial_records")
+}
+
+// ---------------------------------------------------------------------------
+// Module 4: Capital Follow Up ledger (one "Total Budget" row + N payment /
+// order rows per CAPEX project)
+// ---------------------------------------------------------------------------
+
+model CapitalEntry {
+  id String @id @default(cuid())
+
+  capexProjectId String
+  capexProject   CapexProject @relation(fields: [capexProjectId], references: [id], onDelete: Cascade)
+
+  concept       String
+  provider      String?
+  purchaseOrder String?
+
+  // Negative = payment/expense actually made, positive = budget line.
+  amountUsd Decimal @db.Decimal(14, 2)
+
+  expenseStatus ExpenseStatus     @default(BUDGET)
+  ledgerStatus  CapexLedgerStatus @default(OPEN)
+  poStatus      PoStatus?
+
+  paymentDate DateTime?
+  comments    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([capexProjectId])
+  @@map("capital_entries")
+}
