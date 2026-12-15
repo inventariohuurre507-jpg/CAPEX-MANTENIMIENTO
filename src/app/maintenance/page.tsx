@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createMaintenanceProject } from "./actions";
+import { Board } from "./Board";
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL } from "@/lib/constants";
-import { input, label, btnTeal, card, th, td } from "@/lib/ui";
+import { input, label, btnTeal, btnGhost, card, th, td } from "@/lib/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +11,10 @@ export const dynamic = "force-dynamic";
 export default async function MaintenanceListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ owner?: string }>;
+  searchParams: Promise<{ owner?: string; view?: string; createCodeError?: string }>;
 }) {
-  const { owner: ownerFilter } = await searchParams;
+  const { owner: ownerFilter, view, createCodeError } = await searchParams;
+  const isBoard = view === "board";
   const allProjects = await prisma.maintenanceProject.findMany({
     orderBy: [{ year: "desc" }, { code: "asc" }],
   });
@@ -23,18 +25,36 @@ export default async function MaintenanceListPage({
 
   const projects = ownerFilter ? allProjects.filter((p) => p.owner?.trim() === ownerFilter) : allProjects;
 
+  const ownerQuery = ownerFilter ? `&owner=${encodeURIComponent(ownerFilter)}` : "";
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <h1 className="text-xl font-semibold text-slate-800">
-        <span className="inline-block w-1.5 h-5 rounded-full bg-teal-600 align-middle mr-2" />
-        Mejoras de Mantenimiento
-      </h1>
+    <div className={(isBoard ? "max-w-6xl" : "max-w-5xl") + " mx-auto space-y-6"}>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <h1 className="text-xl font-semibold text-slate-800">
+          <span className="inline-block w-1.5 h-5 rounded-full bg-teal-600 align-middle mr-2" />
+          Mejoras de Mantenimiento
+        </h1>
+        <div className="flex gap-1.5 text-xs">
+          <Link
+            href={`/maintenance?view=table${ownerQuery}`}
+            className={(!isBoard ? btnTeal : btnGhost) + " text-xs"}
+          >
+            Tabla
+          </Link>
+          <Link
+            href={`/maintenance?view=board${ownerQuery}`}
+            className={(isBoard ? btnTeal : btnGhost) + " text-xs"}
+          >
+            Tablero
+          </Link>
+        </div>
+      </div>
 
       {owners.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <span className="text-slate-400 text-xs uppercase tracking-wide mr-1">Encargado</span>
           <Link
-            href="/maintenance"
+            href={`/maintenance?view=${isBoard ? "board" : "table"}`}
             className={
               "px-2.5 py-1 rounded-full text-xs font-medium transition " +
               (!ownerFilter ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")
@@ -45,7 +65,7 @@ export default async function MaintenanceListPage({
           {owners.map((o) => (
             <Link
               key={o}
-              href={`/maintenance?owner=${encodeURIComponent(o)}`}
+              href={`/maintenance?view=${isBoard ? "board" : "table"}&owner=${encodeURIComponent(o)}`}
               className={
                 "px-2.5 py-1 rounded-full text-xs font-medium transition " +
                 (ownerFilter === o ? "bg-teal-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")
@@ -57,6 +77,9 @@ export default async function MaintenanceListPage({
         </div>
       )}
 
+      {isBoard ? (
+        <Board projects={projects} />
+      ) : (
       <div className={card}>
         <table className="w-full">
           <thead>
@@ -101,9 +124,15 @@ export default async function MaintenanceListPage({
           </tbody>
         </table>
       </div>
+      )}
 
       <div className={card}>
         <h2 className="font-semibold mb-3 text-slate-800">Nuevo proyecto de mantenimiento</h2>
+        {createCodeError && (
+          <div className="text-xs text-rose-600 bg-rose-50 rounded p-2 mb-3">
+            Ya existe un proyecto de mantenimiento con ese código. Elige otro.
+          </div>
+        )}
         <form action={createMaintenanceProject} className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div>
             <label className={label}>Código</label>
@@ -124,6 +153,10 @@ export default async function MaintenanceListPage({
           <div>
             <label className={label}>Categoría</label>
             <input name="category" className={input} />
+          </div>
+          <div>
+            <label className={label}>Encargado</label>
+            <input name="owner" className={input} />
           </div>
           <div>
             <label className={label}>Status</label>

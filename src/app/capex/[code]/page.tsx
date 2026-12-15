@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import type { CapexPhase, CapexActivity, CapexSubProject } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -364,7 +365,14 @@ export default async function CapexDetailPage({
             <span className="inline-block w-1.5 h-4 rounded-full bg-amber-500 align-middle mr-2" />
             Capital Follow Up (Módulo 4)
           </h2>
-          <details key={project.capitalEntries.length}>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/capex/${encodeURIComponent(project.capexCode)}/capital-follow-up/print`}
+              className={btnGhost + " text-xs"}
+            >
+              PDF Capital Follow Up
+            </Link>
+            <details key={project.capitalEntries.length}>
             <summary className={btnGhost + " cursor-pointer list-none text-xs"}>+ Registro</summary>
             <form action={createCapitalEntry} className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-2 items-end">
               <input type="hidden" name="capexProjectId" value={project.id} />
@@ -438,7 +446,8 @@ export default async function CapexDetailPage({
                 </button>
               </div>
             </form>
-          </details>
+            </details>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">

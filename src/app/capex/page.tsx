@@ -2,7 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createCapexProject } from "./actions";
 import { PROJECT_STATUSES, PROJECT_STATUS_LABEL } from "@/lib/constants";
-import { input, label, btn, card, th, td } from "@/lib/ui";
+import { input, label, btn, btnGhost, card, th, td } from "@/lib/ui";
 import { StatusBadge } from "@/components/StatusBadge";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,9 @@ export default async function CapexListPage() {
           <span className="inline-block w-1.5 h-5 rounded-full bg-indigo-600 align-middle mr-2" />
           Proyectos CAPEX
         </h1>
+        <Link href="/capex/capital-follow-up/print" className={btnGhost + " text-xs"}>
+          PDF Capital Follow Up (Todos)
+        </Link>
       </div>
 
       <div className={card}>

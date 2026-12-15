@@ -15,18 +15,25 @@ import { redirect } from "next/navigation";
 
 export async function createMaintenanceProject(formData: FormData) {
   const code = str(formData, "code");
-  await prisma.maintenanceProject.create({
-    data: {
-      code,
-      projectName: str(formData, "projectName"),
-      site: optStr(formData, "site"),
-      year: formData.get("year") ? num(formData, "year") : null,
-      category: optStr(formData, "category"),
-      projectStatus: str(formData, "projectStatus") as never,
-      owner: optStr(formData, "owner"),
-      comments: optStr(formData, "comments"),
-    },
-  });
+  try {
+    await prisma.maintenanceProject.create({
+      data: {
+        code,
+        projectName: str(formData, "projectName"),
+        site: optStr(formData, "site"),
+        year: formData.get("year") ? num(formData, "year") : null,
+        category: optStr(formData, "category"),
+        projectStatus: str(formData, "projectStatus") as never,
+        owner: optStr(formData, "owner"),
+        comments: optStr(formData, "comments"),
+      },
+    });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      redirect("/maintenance?createCodeError=1");
+    }
+    throw e;
+  }
   revalidatePath("/maintenance");
   revalidatePath("/dashboard/maintenance");
   redirect(`/maintenance/${encodeURIComponent(code)}`);
@@ -73,6 +80,18 @@ export async function deleteMaintenanceProject(formData: FormData) {
   revalidatePath("/maintenance");
   revalidatePath("/dashboard/maintenance");
   redirect("/maintenance");
+}
+
+// Called directly from the board view's drag-and-drop (not a <form> submit),
+// so it only touches projectStatus — the rest of updateMaintenanceProject's
+// fields aren't available in that context.
+export async function moveMaintenanceProjectStatus(id: string, projectStatus: string) {
+  await prisma.maintenanceProject.update({
+    where: { id },
+    data: { projectStatus: projectStatus as never },
+  });
+  revalidatePath("/maintenance");
+  revalidatePath("/dashboard/maintenance");
 }
 
 // ---------------------------------------------------------------------------
