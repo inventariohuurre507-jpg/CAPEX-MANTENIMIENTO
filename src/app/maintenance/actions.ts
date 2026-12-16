@@ -25,6 +25,7 @@ export async function createMaintenanceProject(formData: FormData) {
         category: optStr(formData, "category"),
         projectStatus: str(formData, "projectStatus") as never,
         owner: optStr(formData, "owner"),
+        targetEndDate: optDate(formData, "targetEndDate"),
         comments: optStr(formData, "comments"),
       },
     });
@@ -55,6 +56,7 @@ export async function updateMaintenanceProject(formData: FormData) {
         category: optStr(formData, "category"),
         projectStatus: str(formData, "projectStatus") as never,
         owner: optStr(formData, "owner"),
+        targetEndDate: optDate(formData, "targetEndDate"),
         comments: optStr(formData, "comments"),
       },
     });

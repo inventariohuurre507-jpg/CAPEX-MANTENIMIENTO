@@ -148,6 +148,7 @@ model MaintenanceProject {
   projectStatus ProjectStatus @default(UPCOMING)
   owner         String? // encargado general del proyecto
   leadTimeWeeks Int? // lead time estimado en semanas
+  targetEndDate DateTime? // fecha de culminación: cuando debería estar terminado el proyecto
   comments      String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt

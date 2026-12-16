@@ -159,6 +159,10 @@ export default async function MaintenanceListPage({
             <input name="owner" className={input} />
           </div>
           <div>
+            <label className={label}>Fecha de culminación</label>
+            <input name="targetEndDate" type="date" className={input} />
+          </div>
+          <div>
             <label className={label}>Status</label>
             <select name="projectStatus" className={input} defaultValue="UPCOMING">
               {PROJECT_STATUSES.map((s) => (

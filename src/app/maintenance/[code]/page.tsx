@@ -82,6 +82,12 @@ export default async function MaintenanceDetailPage({
                 <span className="text-slate-600">Encargado: {project.owner}</span>
               </>
             )}
+            {project.targetEndDate && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-600">Culminación: {formatDate(project.targetEndDate)}</span>
+              </>
+            )}
           </div>
         </div>
         <details className="text-sm">
@@ -120,6 +126,15 @@ export default async function MaintenanceDetailPage({
               <div>
                 <label className={label}>Encargado</label>
                 <input name="owner" defaultValue={project.owner ?? ""} className={input} />
+              </div>
+              <div>
+                <label className={label}>Fecha de culminación</label>
+                <input
+                  name="targetEndDate"
+                  type="date"
+                  defaultValue={project.targetEndDate ? project.targetEndDate.toISOString().slice(0, 10) : ""}
+                  className={input}
+                />
               </div>
               <div>
                 <label className={label}>Status</label>
